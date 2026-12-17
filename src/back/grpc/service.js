@@ -10,10 +10,6 @@ const protoLoader = require('@grpc/proto-loader')
 
 const base85 = require('base85')
 const { CRC32Stream } = require('crc32-stream')
-const MD5 = require('md5.js')
-const { sha1 } = require('@noble/hashes/sha1')
-const { sha3_256 } = require('@noble/hashes/sha3')
-const { hmac } = require('@noble/hashes/hmac')
 
 // Only the message goes to the client. Serializing the error with
 // Object.getOwnPropertyNames pulls in `stack`, which handed every caller our
@@ -184,10 +180,10 @@ exports.setService = async (server) => {
       callData.tmpFile = temp.createWriteStream()
       callData.hashes = {
         crc32: new CRC32Stream(),
-        md5: new MD5(),
-        sha1: sha1.create(),
-        sha3: sha3_256.create(),
-        key: hmac.create(sha3_256, server.config.storage.secretKey)
+        md5: crypto.createHash('md5'),
+        sha1: crypto.createHash('sha1'),
+        sha3: crypto.createHash('sha3-256'),
+        key: crypto.createHmac('sha3-256', server.config.storage.secretKey)
       }
       call.on('data', async (payload) => {
         try {
@@ -343,9 +339,9 @@ exports.setService = async (server) => {
                 callData.hashes.crc32.end()
                 const crc32 = callData.hashes.crc32.digest()
                 const md5 = callData.hashes.md5.digest()
-                const sha1 = Buffer.from(callData.hashes.sha1.digest())
-                const sha3 = Buffer.from(callData.hashes.sha3.digest())
-                const key = Buffer.from(callData.hashes.key.digest())
+                const sha1 = callData.hashes.sha1.digest()
+                const sha3 = callData.hashes.sha3.digest()
+                const key = callData.hashes.key.digest()
                 callData.hashes = { crc32, md5, sha1, sha3, key }
               }
               callData.clientInfo.hash = payload.footer?.hash
